@@ -82,26 +82,26 @@ const float DEG2RADf = M_PIf / 180.0f;
 
 using namespace time_literals;
 
-////////// configuration /////////////////////////////////////////
+////////// configuration /////////////////////////////////////
 const float period = 0.1f;                            		//
 const hrt_abstime period_abstime = 100_ms;            		//
 const float hold_height = 4.0f;                       		//
 const hrt_abstime hold_duration = 1_s;                		//
-const std::string figure_dir_name{"fas-3d-boc_figure"};     	//
-                                        	      		//
+const std::string figure_dir_name{"fas-3d-boc_figure"};		//
+                                        	      			//
 struct CircumParam                                    		//
 {                                                     		//
-	const matrix::Vector3f x{5,0,-6};             		//
-	const matrix::Vector3f n{0,0,1};              		//
-	const float arho0 = 1;                        		//
-	const float arho1 = 1;                        		//
-	const float av2 = 1;                          		//
-	const float al0 = 1;                          		//
-	const float al1 = 1;                          		//
-	const float d = 3;                            		//
-	const float alpha = 2;                        		//
-}circum_param;                                        		//
-//////////////////////////////////////////////////////////////////
+	const matrix::Vector3f x{5,0,-6};             			//
+	const matrix::Vector3f n{0,0,1};              			//
+	const float arho0 = 1;                        			//
+	const float arho1 = 1;                        			//
+	const float av2 = 1;                          			//
+	const float al0 = 1;                          			//
+	const float al1 = 1;                          			//
+	const float d = 3;                            			//
+	const float alpha = 2;                        			//
+}circum_param;                                      	  	//
+//////////////////////////////////////////////////////////////
 
 struct CircumState
 {
@@ -361,8 +361,6 @@ matrix::Vector3f getAccThenRecord(const matrix::Vector3f &y, const matrix::Vecto
 	matrix::Vector3f tau1, tau2, tau3, tau23, f, w, yddot;
 	matrix::Matrix<float,3,3> Binv, R, Temp;
 
-	rho = (x - y).norm();
-
 	tau1 = (x - y) / (x - y).norm();
 	tau2 = n.cross(tau1) / n.cross(tau1).norm();
 	tau3 = tau1.cross(tau2);
@@ -371,13 +369,14 @@ matrix::Vector3f getAccThenRecord(const matrix::Vector3f &y, const matrix::Vecto
 	v2 = tau2.dot(ydot);
 	v3 = tau3.dot(ydot);
 
-	omega2 = v2 / rho;
-	omega3 = v3 / rho;
+	// The first difference is zero at startup.
+	static matrix::Vector3f tau1_prev = tau1;
+	const matrix::Vector3f tau1_dot = (tau1 - tau1_prev) / period;
+	tau1_prev = tau1;
+	omega2 = -tau2.dot(tau1_dot);
+	omega3 = -tau3.dot(tau1_dot);
 
 	theta = std::acos(n.dot(tau1)) - M_PIf  / 2.0f;
-
-	l = rho * theta;
-	static float l_last = l;
 
 	tau23 = std::sqrt(v2 * v2 + v3 * v3) < 0.2f ? matrix::Vector3f{0,0,0} :
 		(v2 * tau2 + v3 * tau3) / std::sqrt(v2 * v2 + v3 * v3);
@@ -399,6 +398,7 @@ matrix::Vector3f getAccThenRecord(const matrix::Vector3f &y, const matrix::Vecto
 	Temp(0,0) = -1;
 	Temp(1,1) = Temp(2,2) = 1;
 	Temp(0,1) = Temp(0,2) = Temp(1,0) = Temp(1,2) = Temp(2,1) = 0;
+	Temp(2,0) = -theta;
 
 	Binv = R * Temp;
 
@@ -408,15 +408,17 @@ matrix::Vector3f getAccThenRecord(const matrix::Vector3f &y, const matrix::Vecto
 
 	erhohat = rhohat - d;
 	ev2 = v2 - alpha;
-	ldot = (l - l_last) / period;
+	ldot = v3 - v1 * theta;
 
 	w(0) = - arho1 * v1 + arho0 * erhohat;
 	w(1) = av2 * ev2;
-	w(2) = al1 * ldot + al0 * l;
+	w(2) = al1 * ldot + al0 * rhohat * theta;
 
 	yddot = - Binv * (f + w);
 
-	l_last = l;
+	// True range and arc length are used for logging.
+	rho = (x - y).norm();
+	l = rho * theta;
 
 	// record
 	record.time = circum_time;
