@@ -584,6 +584,4 @@ void recordVectorToFile(float time, matrix::Vector3f variable, std::string filen
 	file.close();
 }
 
-
-
 } // namespace fas_3d_boc
