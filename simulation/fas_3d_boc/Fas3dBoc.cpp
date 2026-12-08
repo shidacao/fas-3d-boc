@@ -49,12 +49,12 @@
 
 /**
  * Abbreviations in this program:
- *  veh: vehicle
- *  pos: position
- *  vel: velocity
- *  acc: acceleration
- *  traj: trajectory
- *  sp: setpoint
+ *  veh: 	vehicle
+ *  pos: 	position
+ *  vel: 	velocity
+ *  acc: 	acceleration
+ *  traj: 	trajectory
+ *  sp: 	setpoint
  *  circum: circumnavigation
  */
 
